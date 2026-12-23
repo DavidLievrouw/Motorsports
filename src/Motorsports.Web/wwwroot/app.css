@@ -106,3 +106,43 @@ html[data-theme='light'] .mud-link:not(.mud-link-disabled):not(.ms-brand-link):h
     object-fit: contain;
     width: 2rem;
 }
+
+.season-panel-title {
+    align-items: center;
+    display: flex;
+    gap: 0.75rem;
+    min-width: 0;
+}
+
+.season-panel-title img {
+    height: 2rem;
+    object-fit: contain;
+    width: 2rem;
+}
+
+.season-panel-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.season-row {
+    border-top: 1px solid var(--mud-palette-lines-default);
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 48px;
+    padding: 0.5rem 0.25rem;
+    width: 100%;
+}
+
+.season-row-title {
+    overflow-wrap: anywhere;
+}
+
+.season-row-meta {
+    color: var(--mud-palette-text-secondary);
+    font-size: 0.875rem;
+    overflow-wrap: anywhere;
+}

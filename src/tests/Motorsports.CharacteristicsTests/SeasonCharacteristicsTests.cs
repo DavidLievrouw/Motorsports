@@ -171,6 +171,117 @@ public sealed class SeasonCharacteristicsTests(MariaDbFixture fixture)
         (await services.Seasons.GetFormAsync(created.Value, Ct))!.Label.ShouldBeNull();
     }
 
+    private async Task<IRenderedComponent<SeasonList>> RenderSeasonListAsync(
+        BunitContext context,
+        Services services,
+        string? sport = null
+    )
+    {
+        context.JSInterop.Mode = JSRuntimeMode.Loose;
+        context.Services.AddMudServices();
+        context.Services.AddSingleton(services.Seasons);
+        if (sport is not null)
+        {
+            var navigation = context.Services.GetRequiredService<NavigationManager>();
+            navigation.NavigateTo(navigation.GetUriWithQueryParameter("sport", sport));
+        }
+
+        var page = context.Render<SeasonList>();
+        await page.WaitForAssertionAsync(() => page.FindAll(".mud-progress-linear").ShouldBeEmpty());
+        return page;
+    }
+
+    private async Task SeedSeasonListAsync() =>
+        await fixture.ExecuteSqlAsync(
+            """
+            INSERT INTO `Sport` (`Name`) VALUES ('F1'), ('MotoGP'), ('Rally');
+            INSERT INTO `Venue` (`Name`, `Country`) VALUES ('Test venue', 'GB');
+            INSERT INTO `Season` (`Sport`, `Label`) VALUES ('F1', 'Alpha'), ('F1', NULL), ('F1', 'Planned'), ('MotoGP', NULL);
+            INSERT INTO `Round` (`Date`, `Number`, `Season`, `Venue`, `Status`) VALUES
+              ('2026-03-01', 1, 1, 'Test venue', 'Scheduled'),
+              ('2026-04-01', 2, 1, 'Test venue', 'Scheduled'),
+              ('2026-05-01', 1, 2, 'Test venue', 'Scheduled');
+            """
+        );
+
+    [Fact]
+    public async Task Season_list_shows_one_collapsed_panel_per_sport_with_links_to_season_details()
+    {
+        var services = await StartAsync();
+        await SeedSeasonListAsync();
+        await using var context = new BunitContext();
+
+        var page = await RenderSeasonListAsync(context, services);
+
+        page.FindAll(".mud-expand-panel").Count.ShouldBe(2);
+        page.FindAll(".mud-expand-panel.mud-panel-expanded").ShouldBeEmpty();
+        page.FindAll(".mud-data-grid").ShouldBeEmpty();
+        var titles = page.FindAll(".season-panel-title").Select(title => title.TextContent.Trim()).ToArray();
+        titles[0].ShouldContain("F1");
+        titles[0].ShouldContain("3");
+        titles[1].ShouldContain("MotoGP");
+        page.Markup.ShouldNotContain("Rally");
+        page.FindAll("a.season-row")
+            .Select(link => link.GetAttribute("href"))
+            .ShouldBe(["/seasons/details/3", "/seasons/details/2", "/seasons/details/1", "/seasons/details/4"]);
+        page.FindAll("a[href*='/edit/'],a[href*='/delete/'],a[href$='/entries']").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Season_list_row_text_covers_labelled_unlabelled_and_roundless_seasons()
+    {
+        var services = await StartAsync();
+        await SeedSeasonListAsync();
+        await using var context = new BunitContext();
+
+        var page = await RenderSeasonListAsync(context, services);
+
+        var rows = page.FindAll("a.season-row")
+            .Select(link =>
+                (
+                    Title: link.QuerySelector(".season-row-title")!.TextContent,
+                    Meta: link.QuerySelector(".season-row-meta")?.TextContent
+                )
+            )
+            .ToArray();
+        rows[0].ShouldBe(("Planned – no rounds", null));
+        rows[1].ShouldBe(("Fr, May 1, 2026 – Fr, May 1, 2026", "1 round"));
+        rows[2].ShouldBe(("Alpha", "Su, March 1, 2026 – We, April 1, 2026 · 2 rounds"));
+        rows[3].ShouldBe(("MotoGP – no rounds", null));
+    }
+
+    [Fact]
+    public async Task Season_list_sport_filter_expands_only_that_sport_and_unknown_sport_shows_empty_message()
+    {
+        var services = await StartAsync();
+        await SeedSeasonListAsync();
+        await using var context = new BunitContext();
+
+        var page = await RenderSeasonListAsync(context, services, "MotoGP");
+        page.FindAll(".mud-expand-panel").Count.ShouldBe(1);
+        page.FindAll(".mud-expand-panel.mud-panel-expanded").Count.ShouldBe(1);
+        page.FindAll("a.season-row").Count.ShouldBe(1);
+
+        await using var unknown = new BunitContext();
+        var empty = await RenderSeasonListAsync(unknown, services, "Rally");
+        empty.Markup.ShouldContain("No seasons found.");
+        empty.FindAll(".mud-expand-panel").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Season_list_expands_the_only_sport_by_default()
+    {
+        var services = await StartAsync();
+        await fixture.ExecuteSqlAsync(
+            "INSERT INTO `Sport` (`Name`) VALUES ('F1'); INSERT INTO `Season` (`Sport`, `Label`) VALUES ('F1', '2026');"
+        );
+        await using var context = new BunitContext();
+
+        var page = await RenderSeasonListAsync(context, services);
+
+        page.FindAll(".mud-expand-panel.mud-panel-expanded").Count.ShouldBe(1);
+    }
+
     [Fact]
     public async Task Team_picker_history_breaks_equal_start_date_ties_by_primitive_season_id()
     {

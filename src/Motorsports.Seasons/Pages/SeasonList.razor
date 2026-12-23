@@ -1,7 +1,6 @@
 @page "/seasons"
 @attribute [Authorize]
 @inject SeasonService Service
-@inject NavigationManager Navigation
 @using Motorsports.Common.Images
 
 <PageTitle>Seasons</PageTitle>
@@ -11,50 +10,94 @@
     <MudButton Href="/seasons/create" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add">New season</MudButton>
 </MudStack>
 
-@if (_items is null)
+@if (_groups is null)
 {
     <MudProgressLinear Indeterminate="true" />
 }
-else if (_items.Count == 0)
+else if (_groups.Count == 0)
 {
     <MudText>No seasons found.</MudText>
 }
 else
 {
-    @foreach (var group in _items.GroupBy(season => season.Sport))
-    {
-        <MudStack Row="true" AlignItems="AlignItems.Center" Class="mt-4 mb-1 pl-2" Style="@SportAccent.Style(group.Key.Value)">
-            @if (group.First().SportHasImage)
-            {
-                <MudImage Src="@SportImage.Url(group.Key.Value)" Alt="@($"{group.Key} logo")" Width="40" Height="30" ObjectFit="ObjectFit.Contain" />
-            }
-            <MudText Typo="Typo.h5">@group.Key</MudText>
-        </MudStack>
-        <MudDataGrid T="SeasonRow" Items="group.ToList()" Dense="true" Hover="true" Striped="true" Bordered="true" Elevation="1">
-            <Columns>
-                <PropertyColumn Property="season => season.Label" Title="Label" />
-                <TemplateColumn Title="Start" Sortable="false"><CellTemplate>@DateDisplay.Format(context.Item.StartDate)</CellTemplate></TemplateColumn>
-                <TemplateColumn Title="End" Sortable="false"><CellTemplate>@DateDisplay.Format(context.Item.EndDate)</CellTemplate></TemplateColumn>
-                <PropertyColumn Property="season => season.SeasonEntryCount" Title="Teams" />
-                <PropertyColumn Property="season => season.RoundCount" Title="Rounds" />
-                <TemplateColumn Title="Actions" Sortable="false">
-                    <CellTemplate>
-                        <MudButton Href="@($"/seasons/details/{context.Item.Id.Value}")" Size="Size.Small" StartIcon="@Icons.Material.Filled.Visibility">Details</MudButton>
-                        <MudButton Href="@($"/seasons/edit/{context.Item.Id.Value}")" Size="Size.Small" StartIcon="@Icons.Material.Filled.Edit">Edit</MudButton>
-                        <MudButton Href="@($"/seasons/delete/{context.Item.Id.Value}")" Size="Size.Small" Color="Color.Error" StartIcon="@Icons.Material.Filled.Delete">Delete</MudButton>
-                        <MudButton Href="@($"/seasons/{context.Item.Id.Value}/entries")" Size="Size.Small" StartIcon="@Icons.Material.Filled.Groups">Teams</MudButton>
-                    </CellTemplate>
-                </TemplateColumn>
-            </Columns>
-        </MudDataGrid>
-    }
+    <MudExpansionPanels MultiExpansion="true" Class="season-panels">
+        @foreach (var group in _groups)
+        {
+            <MudExpansionPanel @key="group.Sport.Value" Expanded="@(_groups.Count == 1 || !string.IsNullOrWhiteSpace(Sport))" Class="season-panel" Style="@SportAccent.Style(group.Sport.Value)">
+                <TitleContent>
+                    <div class="season-panel-title">
+                        @if (group.HasImage)
+                        {
+                            <img src="@SportImage.Url(group.Sport.Value)" alt="@($"{group.Sport} logo")" />
+                        }
+                        <MudText Typo="Typo.h6" Class="season-panel-name">@group.Sport</MudText>
+                        <MudChip T="string" Size="Size.Small">@group.Rows.Count</MudChip>
+                    </div>
+                </TitleContent>
+                <ChildContent>
+                    @foreach (var season in group.Rows)
+                    {
+                        <MudLink Href="@($"/seasons/details/{season.Id.Value}")" Underline="Underline.None" Class="season-row">
+                            <span class="season-row-title">@Title(season)</span>
+                            @if (Meta(season) is { } meta)
+                            {
+                                <span class="season-row-meta">@meta</span>
+                            }
+                        </MudLink>
+                    }
+                </ChildContent>
+            </MudExpansionPanel>
+        }
+    </MudExpansionPanels>
 }
 
 @code {
-    private IReadOnlyList<SeasonRow>? _items;
+    private sealed record SeasonGroup(SportName Sport, bool HasImage, List<SeasonRow> Rows);
+
+    private List<SeasonGroup>? _groups;
 
     [SupplyParameterFromQuery(Name = "sport")]
     public string? Sport { get; set; }
 
-    protected override async Task OnParametersSetAsync() => _items = await Service.ListAsync(Sport);
+    protected override async Task OnParametersSetAsync()
+    {
+        var items = await Service.ListAsync(Sport);
+        var groups = new List<SeasonGroup>();
+        foreach (var item in items)
+        {
+            if (groups.Count == 0 || groups[^1].Sport != item.Sport)
+            {
+                groups.Add(new SeasonGroup(item.Sport, item.SportHasImage, []));
+            }
+
+            groups[^1].Rows.Add(item);
+        }
+
+        _groups = groups;
+    }
+
+    private static string? Range(SeasonRow season) =>
+        season.StartDate is { } start && season.EndDate is { } end
+            ? $"{DateDisplay.Format(start)} – {DateDisplay.Format(end)}"
+            : null;
+
+    private static string Title(SeasonRow season) =>
+        (Range(season), string.IsNullOrWhiteSpace(season.Label)) switch
+        {
+            (null, true) => $"{season.Sport} – no rounds",
+            (null, false) => $"{season.Label} – no rounds",
+            ({ } range, true) => range,
+            _ => season.Label!,
+        };
+
+    private static string? Meta(SeasonRow season)
+    {
+        if (Range(season) is not { } range)
+        {
+            return null;
+        }
+
+        var rounds = season.RoundCount == 1 ? "1 round" : $"{season.RoundCount} rounds";
+        return string.IsNullOrWhiteSpace(season.Label) ? rounds : $"{range} · {rounds}";
+    }
 }

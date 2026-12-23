@@ -9,6 +9,47 @@ public sealed class TeamsParticipantsSeasonsBrowserTests(PlaywrightSuiteFixture 
 {
     [Theory]
     [MemberData(nameof(BrowserTestData.Profiles), MemberType = typeof(BrowserTestData))]
+    public async Task Seasons_overview_lists_collapsed_sport_panels_without_horizontal_overflow(string profileName)
+    {
+        await Fixture.ResetThrottleStateAsync();
+        var username = await Fixture.CreateUserAsync();
+        await using var browser = await Fixture.OpenBrowserAsync(profileName);
+        var touchProfile = IsTouchProfile(profileName);
+        var page = browser.Page;
+        await Fixture.CreateSeasonAsync("PWSO", "PWSport");
+
+        await ExecuteWithDiagnosticsAsync(
+            browser,
+            "Seasons overview panels",
+            async () =>
+            {
+                await SignInAsync(browser, username, touchProfile);
+                await browser.NavigateInteractiveAsync($"{Fixture.BaseUrl}/seasons");
+                var panels = page.Locator(".mud-expand-panel");
+                await panels.First.WaitForAsync();
+                Assert.Equal(0, await page.Locator(".mud-expand-panel.mud-panel-expanded").CountAsync());
+
+                var panel = panels.Filter(new() { HasText = "F1" }).First;
+                await ActivateAsync(panel.Locator(".mud-expand-panel-header"), touchProfile);
+                var link = panel.Locator("a.season-row").First;
+                await Assertions.Expect(link).ToBeVisibleAsync();
+                Assert.True((await link.BoundingBoxAsync())!.Height >= 48);
+                Assert.False(
+                    await page.EvaluateAsync<bool>(
+                        "() => document.documentElement.scrollWidth > window.innerWidth + 1"
+                    ),
+                    $"{profileName} has horizontal page overflow on /seasons."
+                );
+
+                await ActivateAsync(link, touchProfile);
+                await WaitForUrlAsync(page, "**/seasons/details/*");
+                browser.AssertNoBrowserErrors();
+            }
+        );
+    }
+
+    [Theory]
+    [MemberData(nameof(BrowserTestData.Profiles), MemberType = typeof(BrowserTestData))]
     public async Task Team_participant_and_season_entry_workflows_persist(string profileName)
     {
         await Fixture.ResetThrottleStateAsync();

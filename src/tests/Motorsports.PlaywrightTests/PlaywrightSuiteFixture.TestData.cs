@@ -47,10 +47,16 @@ public sealed partial class PlaywrightSuiteFixture
         return team.Id.Value;
     }
 
-    public async Task<int> CreateSeasonAsync(string label)
+    public async Task<int> CreateSeasonAsync(string label, string sport = "F1")
     {
         await using var context = CreateContext();
-        var season = new Season { Sport = SportName.F1, Label = label };
+        var sportName = SportName.From(sport);
+        if (!await context.Sports.AnyAsync(existing => existing.Name == sportName))
+        {
+            context.Sports.Add(new Sport { Name = sportName });
+        }
+
+        var season = new Season { Sport = sportName, Label = label };
         context.Seasons.Add(season);
         await context.SaveChangesAsync();
         return season.Id.Value;
