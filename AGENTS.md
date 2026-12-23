@@ -8,8 +8,8 @@ seasons, season entries (teams and their season-specific names), rounds, venues,
 login.
 
 The product is a .NET 11 Blazor interactive-server application using MudBlazor, EF Core, and MariaDB. It is designed
-for responsive phone and desktop use, with a dark default theme and subtle per-sport branding. The current release is
-2.1.0. Database migrations run automatically and idempotently at startup (`DatabaseMigrator`, with `GET_LOCK`).
+for responsive phone and desktop use, with a dark default theme and subtle per-sport branding.
+Database migrations run automatically and idempotently at startup (`DatabaseMigrator`, with `GET_LOCK`).
 
 ### Domain model (tables)
 
@@ -186,7 +186,7 @@ CPU cycles are drinking water. Memory bytes are gold. Every change is judged on 
 - Build metadata (git sha) comes in via `-p:SourceRevisionId=<sha>` (docker build arg `SOURCE_REVISION_ID`), never via files checked in.
 - UI footer shows `Version` + short sha, read from `Assembly.GetEntryAssembly()` `AssemblyInformationalVersionAttribute` once at startup.
 - Release: push the tag; `.github/workflows/release.yml` validates it (strict SemVer, commit reachable from `master`), runs format check, `-warnaserror` build and all tests, then pushes `ghcr.io/davidlievrouw/motorsports-web:<version>` (plus `latest` for a non-prerelease). Third-party actions are pinned to commit SHAs (Dependabot updates them). Deployment stays manual (README "Releasing"); compose requires `MOTORSPORTS_VERSION`.
-- Current release: **2.1.0**. Version bump rules: patch = fix, minor = feature, major = breaking change. Choose the tag accordingly and update the release documentation together.
+- Version bump rules: patch = fix, minor = feature, major = breaking change. The tag is the only place the version lives; do not write the current release number into README, AGENTS.md or other docs (use `<version>` placeholders in examples).
 
 ## Environment
 
