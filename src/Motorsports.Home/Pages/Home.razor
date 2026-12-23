@@ -26,6 +26,7 @@ else if (_overview is not null)
                        StartIcon="@Icons.Material.Filled.Edit" Class="mt-2">
                 Finish round
             </MudButton>
+            @History(veryNext)
         </MudPaper>
     }
     @if (_overview.RoundsToAcquire.Length > 0)
@@ -76,30 +77,7 @@ else if (_overview is not null)
                         {
                             <MudText Color="Color.Secondary" Class="mt-2">(@DaysInFuture(round.Date) day(s) to go)</MudText>
                         }
-                        <MudText Typo="Typo.subtitle2" Class="mt-3">Event history (last 10 years)</MudText>
-                        @if (round.EventHistory.Length == 0)
-                        {
-                            <MudText Typo="Typo.body2">No previous events at this venue.</MudText>
-                        }
-                        else
-                        {
-                            <div class="home-round-list">
-                                @foreach (var item in round.EventHistory)
-                                {
-                                    <MudPaper Class="pa-2 mb-2 home-history-item" Elevation="0">
-                                        <MudStack Row="true" Wrap="Wrap.Wrap" Justify="Justify.SpaceBetween">
-                                            <MudText Typo="Typo.body2">@DateDisplay.Format(item.Date)</MudText>
-                                            <MudLink Href="@($"/rounds/details/{item.Id}")">
-                                                Round @RoundLabel.Format(item.Number, item.Name)
-                                            </MudLink>
-                                        </MudStack>
-                                        <MudText Typo="Typo.body2">Rating: @RatingDisplay.Format(item.Rating) · Rain: @(RainLevelDisplay.Format(item.Rain) ?? "—")</MudText>
-                                        <MudText Typo="Typo.body2">Winning team: @(item.WinningTeamName ?? "—")</MudText>
-                                        <MudText Typo="Typo.body2">Winning participants: @(item.Winners.Length == 0 ? "—" : string.Join(", ", item.Winners))</MudText>
-                                    </MudPaper>
-                                }
-                            </div>
-                        }
+                        @History(round)
                     </MudPaper>
                 </MudItem>
             }
@@ -112,6 +90,33 @@ else if (_overview is not null)
 }
 
 @code {
+    private RenderFragment<HomeRound> History => round => @<text>
+        <MudText Typo="Typo.subtitle2" Class="mt-3">Event history (last 10 years)</MudText>
+        @if (round.EventHistory.Length == 0)
+        {
+            <MudText Typo="Typo.body2">No previous events at this venue.</MudText>
+        }
+        else
+        {
+            <div class="home-round-list">
+                @foreach (var item in round.EventHistory)
+                {
+                    <MudPaper Class="pa-2 mb-2 home-history-item" Elevation="0">
+                        <MudStack Row="true" Wrap="Wrap.Wrap" Justify="Justify.SpaceBetween">
+                            <MudText Typo="Typo.body2">@DateDisplay.Format(item.Date)</MudText>
+                            <MudLink Href="@($"/rounds/details/{item.Id}")">
+                                Round @RoundLabel.Format(item.Number, item.Name)
+                            </MudLink>
+                        </MudStack>
+                        <MudText Typo="Typo.body2">Rating: @RatingDisplay.Format(item.Rating) · Rain: @(RainLevelDisplay.Format(item.Rain) ?? "—")</MudText>
+                        <MudText Typo="Typo.body2">Winning team: @(item.WinningTeamName ?? "—")</MudText>
+                        <MudText Typo="Typo.body2">Winning participants: @(item.Winners.Length == 0 ? "—" : string.Join(", ", item.Winners))</MudText>
+                    </MudPaper>
+                }
+            </div>
+        }
+    </text>;
+
     private HomeOverview? _overview;
     private bool _loading = true;
     private DateOnly _today;

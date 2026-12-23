@@ -82,14 +82,21 @@ internal sealed class HomeService(IDbContextFactory<MotorsportsDbContext> factor
             ))
             .ToArrayAsync(cancellationToken);
 
+        HomeRound[] selected = veryNextUp is null ? nextUpBySport : [.. nextUpBySport, veryNextUp];
         var histories =
-            nextUpBySport.Length == 0
+            selected.Length == 0
                 ? new Dictionary<RoundId, HomeHistoryItem[]>()
-                : await GetEventHistoryAsync(db, nextUpBySport, cancellationToken);
+                : await GetEventHistoryAsync(db, selected, cancellationToken);
 
         nextUpBySport = nextUpBySport
             .Select(round => round with { EventHistory = histories.GetValueOrDefault(round.Id, []) })
             .ToArray();
+        veryNextUp = veryNextUp is null
+            ? null
+            : veryNextUp with
+            {
+                EventHistory = histories.GetValueOrDefault(veryNextUp.Id, []),
+            };
         return new HomeOverview(veryNextUp, nextUpBySport, roundsToAcquire);
     }
 

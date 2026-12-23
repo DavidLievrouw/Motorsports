@@ -90,6 +90,10 @@ public sealed class HomeCharacteristicsTests(MariaDbFixture fixture)
         historicalWin.WinningTeamName!.ShouldContain("Ferrari");
         historicalWin.Winners.Single().ShouldContain("Andrea Rider");
         queryCounter.Count.ShouldBe(4);
+        var veryNextHistory = overview.VeryNextUp.EventHistory;
+        veryNextHistory.Select(item => item.Id.Value).ShouldBe([4, 2]);
+        veryNextHistory.ShouldAllBe(item => item.Number == 0);
+        veryNextHistory.Single(item => item.Id.Value == 2).WinningTeamName!.ShouldContain("Ducati");
     }
 
     private sealed class QueryCounter : DbCommandInterceptor

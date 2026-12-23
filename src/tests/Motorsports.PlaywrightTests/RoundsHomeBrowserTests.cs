@@ -8,6 +8,44 @@ public sealed class RoundsHomeBrowserTests(PlaywrightSuiteFixture fixture) : Bro
 {
     [Theory]
     [MemberData(nameof(BrowserTestData.Profiles), MemberType = typeof(BrowserTestData))]
+    public async Task Home_shows_event_history_under_the_very_next_up_tile(string profileName)
+    {
+        await Fixture.ResetThrottleStateAsync();
+        var username = await Fixture.CreateUserAsync();
+        await using var browser = await Fixture.OpenBrowserAsync(profileName);
+        var touchProfile = IsTouchProfile(profileName);
+        var seasonId = await Fixture.CreateSeasonAsync("PWHOME", "PWHome");
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var historyName = $"PW History {suffix}";
+        var nextName = $"PW Very next {suffix}";
+        var historyId = await Fixture.CreateRoundAsync(seasonId, new DateOnly(1999, 5, 1), historyName, "Finished");
+        var nextId = await Fixture.CreateRoundAsync(seasonId, new DateOnly(2000, 1, 1), nextName);
+
+        try
+        {
+            await ExecuteWithDiagnosticsAsync(
+                browser,
+                "Home very next up history",
+                async () =>
+                {
+                    await SignInAsync(browser, username, touchProfile);
+                    await browser.NavigateInteractiveAsync(Fixture.BaseUrl);
+                    var tile = browser.Page.Locator(".home-round").Filter(new() { HasText = nextName }).First;
+                    await Assertions.Expect(tile.GetByText("Event history (last 10 years)")).ToBeVisibleAsync();
+                    await Assertions.Expect(tile).ToContainTextAsync(historyName);
+                    browser.AssertNoBrowserErrors();
+                }
+            );
+        }
+        finally
+        {
+            await Fixture.DeleteRoundAsync(nextId);
+            await Fixture.DeleteRoundAsync(historyId);
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(BrowserTestData.Profiles), MemberType = typeof(BrowserTestData))]
     public async Task Due_round_can_be_created_and_marked_ready_to_watch(string profileName)
     {
         await Fixture.ResetThrottleStateAsync();
