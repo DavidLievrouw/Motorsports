@@ -10,7 +10,7 @@ services:
       - Kestrel__Endpoints__Http__Url=${KESTREL_HTTP_URL:-http://0.0.0.0:80}
       - Health__PublicUrl=${HEALTH_PUBLIC_URL:-https://ms.dalion.eu}
       - ForwardedHeaders__KnownProxies__0=${FORWARDED_HEADERS_KNOWN_PROXY_0:-172.18.0.4}
-      - ForwardedHeaders__KnownNetworks__0=${FORWARDED_HEADERS_KNOWN_NETWORK_0:-}
+      - ForwardedHeaders__KnownNetworks__0=${FORWARDED_HEADERS_KNOWN_NETWORK_0:-172.18.0.0/16}
       - DataProtection__CertificatePath=/run/secrets/dataprotection.pfx
       - DataProtection__CertificatePassword=${DATAPROTECTION_CERTIFICATE_PASSWORD:?Set DATAPROTECTION_CERTIFICATE_PASSWORD in your environment}
     volumes:

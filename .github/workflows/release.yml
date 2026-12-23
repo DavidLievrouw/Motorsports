@@ -109,11 +109,11 @@ jobs:
 
       - name: Install Playwright browsers
         if: steps.playwright-cache.outputs.cache-hit != 'true'
-        run: pwsh src/tests/Motorsports.PlaywrightTests/bin/Debug/net10.0/playwright.ps1 install --with-deps chromium firefox webkit
+        run: pwsh src/tests/Motorsports.PlaywrightTests/bin/Debug/net11.0/playwright.ps1 install --with-deps chromium firefox webkit
 
       - name: Install Playwright system dependencies
         if: steps.playwright-cache.outputs.cache-hit == 'true'
-        run: pwsh src/tests/Motorsports.PlaywrightTests/bin/Debug/net10.0/playwright.ps1 install-deps chromium firefox webkit
+        run: pwsh src/tests/Motorsports.PlaywrightTests/bin/Debug/net11.0/playwright.ps1 install-deps chromium firefox webkit
 
       - name: Test
         run: dotnet test --solution src/Motorsports.slnx

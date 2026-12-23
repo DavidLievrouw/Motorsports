@@ -4,11 +4,11 @@ Motorsports is a personal pet project. It's a tracker for motorsport seasons and
 season-specific entries, participants, venues, rounds, results, and event conditions. The home page highlights upcoming
 events and recent history. The app is login-protected and supports sports such as Formula 1 and MotoGP.
 
-The current release is **2.1.0** (git tag `2.1.0`). It uses .NET 10, Blazor, MudBlazor, EF Core, and MariaDB.
+It uses .NET 11, Blazor, MudBlazor, EF Core, and MariaDB.
 
 ## Local development
 
-Requirements: .NET SDK 10.0.200 (selected by `global.json`) and Docker Compose.
+Requirements: .NET SDK 11.0.101 (selected by `global.json`) and Docker Compose.
 
 1. Start the development database:
 
@@ -44,14 +44,14 @@ From the repository root:
 
 ```powershell
 dotnet build src\tests\Motorsports.PlaywrightTests\Motorsports.PlaywrightTests.csproj
-pwsh .\src\tests\Motorsports.PlaywrightTests\bin\Debug\net10.0\playwright.ps1 install chromium firefox webkit
+pwsh .\src\tests\Motorsports.PlaywrightTests\bin\Debug\net11.0\playwright.ps1 install chromium firefox webkit
 dotnet test --solution src\Motorsports.slnx
 ```
 
 Run one test method directly with the Microsoft.Testing.Platform runner:
 
 ```powershell
-dotnet .\src\tests\Motorsports.PlaywrightTests\bin\Debug\net10.0\Motorsports.PlaywrightTests.dll -method '*Venue_country_picker_and_unicode_key_survive_create_edit*'
+dotnet .\src\tests\Motorsports.PlaywrightTests\bin\Debug\net11.0\Motorsports.PlaywrightTests.dll -method '*Venue_country_picker_and_unicode_key_survive_create_edit*'
 ```
 
 Failure screenshots and Playwright traces are retained under `%TEMP%\Motorsports.Playwright`; successful tests do not

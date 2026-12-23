@@ -157,7 +157,22 @@ else if (_overview is not null)
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender && Clock.TrySetZone(await Js.InvokeAsync<string?>("msTimeZone")))
+        if (!firstRender)
+        {
+            return;
+        }
+
+        string? zone;
+        try
+        {
+            zone = await Js.InvokeAsync<string?>("msTimeZone");
+        }
+        catch (JSDisconnectedException)
+        {
+            return;
+        }
+
+        if (Clock.TrySetZone(zone))
         {
             var today = Clock.Today;
             if (today != _today)

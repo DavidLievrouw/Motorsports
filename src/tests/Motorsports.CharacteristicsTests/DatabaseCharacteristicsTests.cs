@@ -58,7 +58,7 @@ public sealed class DatabaseCharacteristicsTests(MariaDbFixture fixture)
         await migrator.MigrateAsync("20261026133143_AddRoundSeasonDateNumberIndex", cancellationToken);
         var user = new User { Id = UserId.From("identity-user"), Username = "identity-user" };
         var hash = new PasswordHasher<User>().HashPassword(user, "Synthetic password!");
-        await context.Database.ExecuteSqlInterpolatedAsync(
+        await context.Database.ExecuteSqlAsync(
             $"""
             INSERT INTO `User` (`Id`, `Username`, `PasswordHash`, `Salt`, `Iterations`, `Prf`,
                                 `PasswordHashV3`, `SecurityStamp`, `ConcurrencyStamp`, `ForceChangePassword`)
@@ -99,7 +99,7 @@ public sealed class DatabaseCharacteristicsTests(MariaDbFixture fixture)
         await using var context = await fixture.CreateContextFactory().CreateDbContextAsync(cancellationToken);
         var migrator = context.GetService<IMigrator>();
         await migrator.MigrateAsync("20261026133143_AddRoundSeasonDateNumberIndex", cancellationToken);
-        await context.Database.ExecuteSqlInterpolatedAsync(
+        await context.Database.ExecuteSqlAsync(
             $"""
             INSERT INTO `User` (`Id`, `Username`, `PasswordHash`, `Salt`, `Iterations`, `Prf`, `PasswordHashV3`)
             VALUES ('unconverted-user', 'unconverted-user', X'01', X'02', 1000, 'HMACSHA512', {hash})

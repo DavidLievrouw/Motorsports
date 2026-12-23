@@ -75,24 +75,49 @@
 
     private async Task LogoutAsync()
     {
-        await Js.InvokeVoidAsync("msLogout");
+        try
+        {
+            await Js.InvokeVoidAsync("msLogout");
+        }
+        catch (JSDisconnectedException)
+        {
+            // Circuit is gone; nothing to sign out of from here.
+        }
     }
 
     private async Task ToggleTheme()
     {
         _dark = !_dark;
-        await Js.InvokeVoidAsync("msSetCookie", "theme", _dark ? "dark" : "light");
+        try
+        {
+            await Js.InvokeVoidAsync("msSetCookie", "theme", _dark ? "dark" : "light");
+        }
+        catch (JSDisconnectedException)
+        {
+            // Circuit is gone; the preference is applied on the next visit.
+        }
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender)
+        if (!firstRender)
         {
-            var zone = await Js.InvokeAsync<string?>("msTimeZone");
-            if (Clock.TrySetZone(zone))
-            {
-                StateHasChanged();
-            }
+            return;
+        }
+
+        string? zone;
+        try
+        {
+            zone = await Js.InvokeAsync<string?>("msTimeZone");
+        }
+        catch (JSDisconnectedException)
+        {
+            return;
+        }
+
+        if (Clock.TrySetZone(zone))
+        {
+            StateHasChanged();
         }
     }
 }
