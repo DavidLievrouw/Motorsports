@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using Microsoft.Playwright;
 
@@ -6,7 +7,11 @@ namespace Motorsports.PlaywrightTests;
 [Collection(PlaywrightCollection.Name)]
 public sealed class DatePickerBrowserTests(PlaywrightSuiteFixture fixture) : BrowserRegressionTestBase(fixture)
 {
-    private const string FixtureToday = "2026-11-04";
+    // Every browser profile runs in UTC, which is the app's "today" in tests.
+    private static readonly DateOnly Today = DateOnly.FromDateTime(DateTime.UtcNow);
+    private static readonly string FixtureToday = Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    private static readonly int PickedDay = Today.Day == 20 ? 21 : 20;
+    private static readonly string PickedDate = $"{Today:yyyy-MM}-{PickedDay:00}";
 
     [Theory]
     [MemberData(nameof(BrowserTestData.Profiles), MemberType = typeof(BrowserTestData))]
@@ -30,9 +35,9 @@ public sealed class DatePickerBrowserTests(PlaywrightSuiteFixture fixture) : Bro
                 Assert.True(box.X >= 0 && box.X + box.Width <= viewport.Width, $"dialog x={box.X} w={box.Width}");
                 Assert.True(box.Y >= 0 && box.Y + box.Height <= viewport.Height, $"dialog y={box.Y} h={box.Height}");
 
-                await ActivateAsync(Day(page, "20"), touchProfile);
+                await ActivateAsync(Day(page, PickedDay.ToString(CultureInfo.InvariantCulture)), touchProfile);
                 await Assertions.Expect(dialog).ToBeHiddenAsync();
-                await Assertions.Expect(date).ToHaveValueAsync("2026-11-20");
+                await Assertions.Expect(date).ToHaveValueAsync(PickedDate);
             }
         );
 
@@ -48,8 +53,8 @@ public sealed class DatePickerBrowserTests(PlaywrightSuiteFixture fixture) : Bro
                 var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "Date" });
 
                 await ActivateAsync(OpenButton(page), touchProfile);
-                await ActivateAsync(Day(page, "20"), touchProfile);
-                await Assertions.Expect(date).ToHaveValueAsync("2026-11-20");
+                await ActivateAsync(Day(page, PickedDay.ToString(CultureInfo.InvariantCulture)), touchProfile);
+                await Assertions.Expect(date).ToHaveValueAsync(PickedDate);
 
                 await ActivateAsync(OpenButton(page), touchProfile);
                 await ActivateAsync(
@@ -137,7 +142,7 @@ public sealed class DatePickerBrowserTests(PlaywrightSuiteFixture fixture) : Bro
         );
     }
 
-    private static ILocator DateInput(IPage page) => page.GetByRole(AriaRole.Textbox, new() { Name = "Date*" });
+    private static ILocator DateInput(IPage page) => page.GetByRole(AriaRole.Combobox, new() { Name = "Date*" });
 
     private static ILocator OpenButton(IPage page) => page.GetByRole(AriaRole.Button, new() { Name = "Open" }).First;
 

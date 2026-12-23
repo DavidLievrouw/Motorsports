@@ -86,6 +86,13 @@ public sealed partial class BrowserSession : IAsyncDisposable
                 return;
             }
 
+            if (request.ResourceType == "image" && request.Failure == "net::ERR_ABORTED")
+            {
+                // Chromium aborts in-flight image loads (e.g. the sport image redirect) when the page navigates away.
+                _teardownNoise.Add($"Ignored aborted image request: {request.Method} {request.Url}");
+                return;
+            }
+
             if (request.IsNavigationRequest && request.Frame.ParentFrame is null)
             {
                 _navigationPending = false;
