@@ -4,7 +4,7 @@ Motorsports is a personal pet project. It's a tracker for motorsport seasons and
 season-specific entries, participants, venues, rounds, results, and event conditions. The home page highlights upcoming
 events and recent history. The app is login-protected and supports sports such as Formula 1 and MotoGP.
 
-The current release is **2.0.0** (`version.txt`). It uses .NET 10, Blazor, MudBlazor, EF Core, and MariaDB.
+The current release is **2.1.0** (`version.txt`). It uses .NET 10, Blazor, MudBlazor, EF Core, and MariaDB.
 
 ## Local development
 
@@ -71,7 +71,7 @@ dotnet test --solution src/Motorsports.slnx
 Build the Linux release image, using the version in `version.txt` as its tag:
 
 ```powershell
-docker build -f src/Motorsports.Web/Dockerfile -t motorsports-web:2.0.0 .
+docker build -f src/Motorsports.Web/Dockerfile -t motorsports-web:2.1.0 .
 ```
 
 Deployment is manual, using `docker-compose/motorsports-web/docker-compose.yml` behind a trusted TLS-terminating proxy.
@@ -80,6 +80,14 @@ Configure `MOTORSPORTS_VERSION`, `MOTORSPORTS_CONNECTION_STRING`, `FORWARDED_HEA
 `motorsports_net` network and a read-only RSA PKCS#12 certificate at
 `/etc/dalion/motorsports/secrets/dataprotection.pfx`. Protect and back up that certificate separately from the database;
 the app requires it outside Development to decrypt its Data Protection keys.
+
+### Remember me
+
+The login page has an unchecked "Remember me" box. Without it, the sign-in is a browser-session cookie whose ticket
+lasts 7 days (sliding). With it, the cookie is persistent and its ticket lasts `Auth:RememberMeDays` days (default 30,
+range 1-365, env var `Auth__RememberMeDays`), renewed on use. A remembered cookie is a long-lived bearer credential:
+anyone holding it is signed in. Logging out ends it. Losing the Data Protection key ring or certificate signs everyone
+out, remembered sessions included.
 
 ### Data Protection certificate setup
 

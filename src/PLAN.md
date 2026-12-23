@@ -407,6 +407,16 @@ The 2.0.0 application is release-ready. This phase is a measured post-release qu
 - [x] **Regression coverage:** MariaDB characteristics cover the schema changes, pre-existing index, duplicate/zero/same-date data, concurrent/repeated migration, `Down`/reapply, row preservation, and the Vogen cache tie-breaker. All 156 tests pass. Section 4b records paired index comparisons, allocations, memory-measurement limits, and the storage/write trade-off.
 - [x] **Exit:** warning-free build, CSharpier format/check, full solution tests, migration SQL reviewed, and measurable performance/schema/security outcomes recorded in this plan. If the audit finds no justified optimization or schema change, record that result rather than adding speculative changes. Closed 2026-10-26: `-warnaserror` build clean, CSharpier check clean, 157/157 tests green, idempotent migration SQL reviewed, evidence recorded above and in section 4b.
 
+### Phase 9 – 2.1.0 review follow-ups (`PLAN-2.1.md`) `[x]`
+
+Four review items, one commit each (Seasons overview, Home next-up history, Home current seasons, Remember me). No schema changes, no migration.
+
+- [x] **Seasons overview:** `/seasons` is one collapsible `MudExpansionPanel` per sport (logo, name, season-count chip); panels are collapsed unless `?sport=` filters or there is a single sport. Rows are links with the label or date range as title and `range · N rounds` as meta. bUnit and Playwright (360 px, no horizontal overflow) coverage.
+- [x] **Home next-up history:** the very-next-up tile now shows the event history like the per-sport tiles. Its rounds go into the same single batched history query, so the command count is unchanged.
+- [x] **Home current seasons:** last Home section; per sport the latest season (highest start date, ties: highest id) that has an open round (`Step < 2` or Postponed). One extra aggregate query, so Home is now 5 commands. Tile = optional sport logo, link to `/seasons/details/{id}`, range, `x/y rounds done`, progress bar.
+  - The Home benchmark named in the plan (`Motorsports.Benchmarks`) is not part of the repository or solution, so it could not be re-run; the earlier baseline in Phase 7 is unchanged. `EF.CompileAsyncQuery` was therefore not added (no measurement justifies it).
+- [x] **Remember me:** unchecked-by-default login checkbox (`LoginForm.RememberMe`; kept on failed logins via `rememberMe=true`). Session login: session cookie, ticket `AuthOptions.SessionTicketDays` (7). Remembered: persistent cookie, ticket `Auth:RememberMeDays` (default 30, 1-365). The window is stored per ticket (`ExpiresUtc` at sign-in), so sliding renewal and `RefreshSignInAsync` (password change) keep it; verified with an aged-ticket characteristics test.
+- [x] **Exit:** `-warnaserror` build clean, CSharpier check clean, full solution tests green, `version.txt` 2.1.0, README and `AGENTS.md` updated.
 ## 7. Resolved decisions and remaining open points
 
 Resolved:
@@ -508,7 +518,12 @@ Corrections to earlier assumptions (verified against the real MariaDB dump and t
 - Season-label exit checks initially passed 201/202 tests. The unrelated `Logout_is_post_only_with_antiforgery_and_ends_the_session` failure exposed missing antiforgery enforcement, corrected in the logout follow-up below.
 - Logout follow-up (2026-11-03): `UseAntiforgery` does not automatically enforce validation on a Minimal API handler with no form-bound parameter. Logout had neither form-binding metadata nor an explicit token check, so a tokenless POST signed the user out and returned 302. It now calls `IAntiforgery.IsRequestValidAsync` before sign-out, matching login's explicit guard, and returns 400 for invalid requests. Regression cases cover absent, empty, and malformed tokens, session preservation after GET/rejected POST, and valid-token logout.
 
+- 2.1.0 follow-ups: `NuGetAudit` currently fails restore/build with NU1902/NU1903 (new advisories for `Microsoft.Extensions.Identity.Core` 10.0.14 and `Microsoft.Extensions.Validation`); unrelated to the features. Local runs used `-p:NuGetAudit=false`; the packages need a bump.
+- 2.1.0 follow-ups: a minimal-API `[FromForm]` record with an optional constructor parameter (`bool RememberMe = false`) answered 400 when the field was absent; an `init` property on the record binds correctly. `ConnectionRecoveryCharacteristicsTests` read the Home overview on the baseline schema without `Sport.Image`; it now runs the migrator first because the current-seasons query reads the image flag.
 ## 10. Handover (rewrite at the end of every phase)
+
+Date: 2026-12-23. Phase 9 (release 2.1.0) is implemented: Seasons overview panels, Home next-up history, Home current seasons, Remember me. Nothing in progress. Next: deploy 2.1.0 (no schema change); bump the vulnerable packages flagged by NuGetAudit. Known: the Home benchmark project is missing from the repo; Home now issues 5 commands. Visual dark/light check at 360 px and desktop is covered by Playwright overflow checks, not by manual review.
+
 
 - [x] Season-label follow-up (2026-11-03): fixed native browser validation blocking submission before inline FluentValidation errors could render, then made Label optional in both forms and the shared validator. Create/update normalize blank labels to null; no migration is needed. Added bUnit/MariaDB coverage for form submission, inline errors, empty-label creation, clearing existing labels, null/empty/whitespace persistence, and saving winners while clearing the label. Warning-as-error build and CSharpier format/check pass; all 13 season cases pass. The initially exposed logout failure is fixed below; no known remaining season-label bug.
 - [x] Logout follow-up (2026-11-03): added explicit antiforgery validation before sign-out; all three targeted MariaDB/HTTP cases and all 204 solution tests pass. Warning-as-error build and CSharpier format/check pass. Nothing remains in progress. Next: deploy the rebuilt app. No database or schema changes.

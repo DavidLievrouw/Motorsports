@@ -75,6 +75,97 @@ public sealed class AuthenticationBrowserTests(PlaywrightSuiteFixture fixture) :
 
     [Theory]
     [MemberData(nameof(BrowserTestData.Profiles), MemberType = typeof(BrowserTestData))]
+    public async Task Remember_me_keeps_the_sign_in_across_browser_restarts_only_when_ticked(string profileName)
+    {
+        await Fixture.ResetThrottleStateAsync();
+        var touchProfile = IsTouchProfile(profileName);
+
+        foreach (var remember in new[] { false, true })
+        {
+            var username = await Fixture.CreateUserAsync();
+            await using var browser = await Fixture.OpenBrowserAsync(profileName);
+            await ExecuteWithDiagnosticsAsync(
+                browser,
+                $"Remember me = {remember}",
+                async () =>
+                {
+                    var page = browser.Page;
+                    await page.GotoAsync($"{Fixture.BaseUrl}/login");
+                    var checkbox = page.GetByLabel("Remember me");
+                    await Assertions.Expect(checkbox).Not.ToBeCheckedAsync();
+                    var box = await page.Locator("label.auth-remember").BoundingBoxAsync();
+                    Assert.True(box is { Height: >= 44 }, $"Tap target too small: {box?.Height}");
+                    Assert.False(
+                        await page.EvaluateAsync<bool>(
+                            "() => document.documentElement.scrollWidth > window.innerWidth + 1"
+                        ),
+                        $"{profileName} has horizontal overflow on /login."
+                    );
+
+                    await page.GetByLabel("Username").FillAsync(username);
+                    await page.GetByLabel("Password").FillAsync(PlaywrightSuiteFixture.TestPassword);
+                    if (remember)
+                    {
+                        await ActivateAsync(checkbox, touchProfile);
+                        await Assertions.Expect(checkbox).ToBeCheckedAsync();
+                    }
+
+                    var circuit = browser.ArmCircuitWait();
+                    await ActivateAsync(page.GetByRole(AriaRole.Button, new() { Name = "Log in" }), touchProfile);
+                    await WaitForUrlAsync(page, "**/");
+                    await circuit;
+
+                    var cookies = await browser.Context.CookiesAsync();
+                    var auth = Assert.Single(cookies, cookie => cookie.Name == "ms.auth");
+                    if (remember)
+                    {
+                        var days = (
+                            DateTimeOffset.FromUnixTimeSeconds((long)auth.Expires) - DateTimeOffset.UtcNow
+                        ).TotalDays;
+                        Assert.InRange(days, 29, 31);
+                    }
+                    else
+                    {
+                        Assert.Equal(-1, auth.Expires);
+                    }
+
+                    // A browser restart drops session cookies and keeps persistent ones.
+                    await using var restarted = await Fixture.OpenBrowserAsync(profileName);
+                    await restarted.Context.AddCookiesAsync(
+                        cookies
+                            .Where(cookie => cookie.Expires > 0)
+                            .Select(cookie => new Cookie
+                            {
+                                Name = cookie.Name,
+                                Value = cookie.Value,
+                                Domain = cookie.Domain,
+                                Path = cookie.Path,
+                                Expires = cookie.Expires,
+                                HttpOnly = cookie.HttpOnly,
+                                Secure = cookie.Secure,
+                                SameSite = cookie.SameSite,
+                            })
+                    );
+                    await restarted.Page.GotoAsync(Fixture.BaseUrl);
+                    if (remember)
+                    {
+                        await restarted
+                            .Page.GetByRole(AriaRole.Heading, new() { Name = "Next up", Exact = true })
+                            .WaitForAsync();
+                    }
+                    else
+                    {
+                        await WaitForUrlAsync(restarted.Page, "**/login**");
+                    }
+
+                    browser.AssertNoBrowserErrors();
+                }
+            );
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(BrowserTestData.Profiles), MemberType = typeof(BrowserTestData))]
     public async Task Login_rejects_untrusted_return_urls_and_shows_generic_failures(string profileName)
     {
         await Fixture.ResetThrottleStateAsync();

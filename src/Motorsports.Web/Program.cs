@@ -140,7 +140,7 @@ builder
             cookie.LoginPath = AuthEndpoints.LoginPath;
             cookie.AccessDeniedPath = AuthEndpoints.AccessDeniedPath;
             cookie.ReturnUrlParameter = "returnUrl";
-            cookie.ExpireTimeSpan = TimeSpan.FromDays(7);
+            cookie.ExpireTimeSpan = TimeSpan.FromDays(AuthOptions.SessionTicketDays);
             cookie.SlidingExpiration = true;
         }
     );

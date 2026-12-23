@@ -24,6 +24,10 @@ else if (!string.IsNullOrEmpty(Error))
     <input id="username" name="Username" type="text" autocomplete="username" autofocus required maxlength="255" />
     <label for="password">Password</label>
     <input id="password" name="Password" type="password" autocomplete="current-password" required maxlength="256" />
+    <label class="auth-remember">
+        <input name="RememberMe" type="checkbox" value="true" checked="@RememberMe" />
+        Remember me
+    </label>
     <button type="submit">Log in</button>
 </form>
 
@@ -33,4 +37,7 @@ else if (!string.IsNullOrEmpty(Error))
 
     [SupplyParameterFromQuery]
     private string? Error { get; set; }
+
+    [SupplyParameterFromQuery]
+    private bool RememberMe { get; set; }
 }

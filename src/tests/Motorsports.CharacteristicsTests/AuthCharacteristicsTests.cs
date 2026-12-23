@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Components.Server;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
@@ -130,23 +131,24 @@ public sealed partial class AuthCharacteristicsTests(MariaDbFixture fixture)
         string username,
         string password,
         string? returnUrl = null,
-        string? token = null
+        string? token = null,
+        bool rememberMe = false
     )
     {
         token ??= await TokenAsync(client, "/login");
-        return await client.PostAsync(
-            "/login",
-            new FormUrlEncodedContent(
-                new Dictionary<string, string>
-                {
-                    ["Username"] = username,
-                    ["Password"] = password,
-                    ["ReturnUrl"] = returnUrl ?? "",
-                    ["__RequestVerificationToken"] = token,
-                }
-            ),
-            TestContext.Current.CancellationToken
-        );
+        var form = new Dictionary<string, string>
+        {
+            ["Username"] = username,
+            ["Password"] = password,
+            ["ReturnUrl"] = returnUrl ?? "",
+            ["__RequestVerificationToken"] = token,
+        };
+        if (rememberMe)
+        {
+            form["RememberMe"] = "true";
+        }
+
+        return await client.PostAsync("/login", new FormUrlEncodedContent(form), TestContext.Current.CancellationToken);
     }
 
     private async Task<string?> V3HashAsync(string username)
@@ -817,6 +819,157 @@ public sealed partial class AuthCharacteristicsTests(MariaDbFixture fixture)
         // Old password no longer works, the new one does.
         LocationPathOf(await LoginAsync(app.NewClient(), "forced", Password)).ShouldBe("/login?error=1");
         LocationPathOf(await LoginAsync(app.NewClient(), "forced", "brand new password")).ShouldBe("/");
+    }
+
+    private static string? AuthCookieOf(HttpResponseMessage response) =>
+        response.Headers.TryGetValues("Set-Cookie", out var values)
+            ? values.FirstOrDefault(c => c.StartsWith("ms.auth=", StringComparison.Ordinal))
+            : null;
+
+    private static DateTimeOffset? ExpiresOf(string cookie)
+    {
+        cookie.ShouldNotContain("max-age", Case.Insensitive);
+        var match = Regex.Match(cookie, "expires=([^;]+)", RegexOptions.IgnoreCase);
+        return match.Success
+            ? DateTimeOffset.Parse(match.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture)
+            : null;
+    }
+
+    private static void ShouldExpireInDays(DateTimeOffset? expires, int days)
+    {
+        expires.ShouldNotBeNull();
+        expires.Value.ShouldBeInRange(DateTimeOffset.UtcNow.AddDays(days - 1), DateTimeOffset.UtcNow.AddDays(days + 1));
+    }
+
+    [Fact]
+    public async Task Remember_me_issues_a_persistent_cookie_and_plain_logins_stay_session_cookies()
+    {
+        await using var app = await StartAsync();
+        await SeedUserAsync("remember");
+        var plain = AuthCookieOf(await LoginAsync(app.NewClient(), "remember", Password));
+        plain.ShouldNotBeNull();
+        ExpiresOf(plain).ShouldBeNull();
+
+        var client = app.NewClient();
+        var response = await LoginAsync(client, "remember", Password, rememberMe: true);
+
+        LocationPathOf(response).ShouldBe("/");
+        var cookie = AuthCookieOf(response);
+        cookie.ShouldNotBeNull();
+        ShouldExpireInDays(ExpiresOf(cookie), 30);
+        (await client.GetAsync("/", TestContext.Current.CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        var token = await TokenAsync(client, "/");
+        await client.PostAsync(
+            "/logout",
+            new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = token }),
+            TestContext.Current.CancellationToken
+        );
+        (await client.GetAsync("/", TestContext.Current.CancellationToken)).StatusCode.ShouldBe(
+            HttpStatusCode.Redirect
+        );
+    }
+
+    [Fact]
+    public async Task Remember_me_lifetime_follows_the_configured_days()
+    {
+        await using var app = await StartAsync();
+        await SeedUserAsync("remember-days");
+        using var configured = app.WithWebHostBuilder(builder => builder.UseSetting("Auth:RememberMeDays", "90"));
+
+        var client = configured.CreateClient(
+            new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = true }
+        );
+        var cookie = AuthCookieOf(await LoginAsync(client, "remember-days", Password, rememberMe: true));
+
+        cookie.ShouldNotBeNull();
+        ShouldExpireInDays(ExpiresOf(cookie), 90);
+    }
+
+    [Fact]
+    public async Task Remembered_session_survives_a_password_change_and_stays_persistent()
+    {
+        await using var app = await StartAsync();
+        await SeedUserAsync("remember-change");
+        var client = app.NewClient();
+        await LoginAsync(client, "remember-change", Password, rememberMe: true);
+
+        var token = await TokenAsync(client, "/account/change-password");
+        var changed = await PostChangeAsync(client, token, Password, "brand new password", "brand new password");
+
+        changed.StatusCode.ShouldBe(HttpStatusCode.Redirect);
+        var cookie = AuthCookieOf(changed);
+        cookie.ShouldNotBeNull();
+        ShouldExpireInDays(ExpiresOf(cookie), 30);
+        (await client.GetAsync("/", TestContext.Current.CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Sliding_renewal_keeps_the_window_of_the_ticket()
+    {
+        await using var app = await StartAsync();
+        await SeedUserAsync("sliding");
+        var format = app
+            .Services.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>()
+            .Get(IdentityConstants.ApplicationScheme)
+            .TicketDataFormat;
+
+        async Task<HttpResponseMessage> AgedRequestAsync(bool rememberMe, int ageDays, int remainingDays)
+        {
+            var login = await LoginAsync(app.NewClient(), "sliding", Password, rememberMe: rememberMe);
+            var value = AuthCookieOf(login)!.Split(';')[0]["ms.auth=".Length..];
+            var ticket = format.Unprotect(value).ShouldNotBeNull();
+            var now = DateTimeOffset.UtcNow;
+            ticket.Properties.IssuedUtc = now.AddDays(-ageDays);
+            ticket.Properties.ExpiresUtc = now.AddDays(remainingDays);
+            var aged = format.Protect(ticket);
+            var client = app.CreateClient(
+                new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = false }
+            );
+            using var request = new HttpRequestMessage(HttpMethod.Get, "/");
+            request.Headers.Add("Cookie", $"ms.auth={aged}");
+            return await client.SendAsync(request, TestContext.Current.CancellationToken);
+        }
+
+        var remembered = await AgedRequestAsync(rememberMe: true, ageDays: 16, remainingDays: 14);
+        remembered.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var renewed = AuthCookieOf(remembered);
+        renewed.ShouldNotBeNull();
+        ShouldExpireInDays(ExpiresOf(renewed), 30);
+
+        var session = await AgedRequestAsync(rememberMe: false, ageDays: 4, remainingDays: 3);
+        session.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var sessionRenewed = AuthCookieOf(session);
+        sessionRenewed.ShouldNotBeNull();
+        ExpiresOf(sessionRenewed).ShouldBeNull();
+        var sessionTicket = format.Unprotect(sessionRenewed.Split(';')[0]["ms.auth=".Length..]).ShouldNotBeNull();
+        sessionTicket
+            .Properties.ExpiresUtc.ShouldNotBeNull()
+            .ShouldBeInRange(
+                DateTimeOffset.UtcNow.AddDays(AuthOptions.SessionTicketDays - 1),
+                DateTimeOffset.UtcNow.AddDays(AuthOptions.SessionTicketDays + 1)
+            );
+    }
+
+    [Fact]
+    public async Task Failed_login_keeps_the_remember_me_choice_on_the_login_page()
+    {
+        await using var app = await StartAsync();
+        await SeedUserAsync("remember-fail");
+        var client = app.NewClient();
+
+        var failed = await LoginAsync(client, "remember-fail", "wrong", "/seasons", rememberMe: true);
+        var location = LocationPathOf(failed);
+        location.ShouldContain("rememberMe=true");
+        location.ShouldContain("returnUrl=%2Fseasons");
+        var checkedPage = await client.GetStringAsync(location, TestContext.Current.CancellationToken);
+        checkedPage.ShouldMatch("""<input[^>]*name="RememberMe"[^>]*type="checkbox"[^>]*checked""");
+
+        var plainFail = await LoginAsync(client, "remember-fail", "wrong");
+        LocationPathOf(plainFail).ShouldBe("/login?error=1");
+        var plainPage = await client.GetStringAsync("/login", TestContext.Current.CancellationToken);
+        plainPage.ShouldMatch("""<input[^>]*name="RememberMe"[^>]*type="checkbox"[^>]*>""");
+        plainPage.ShouldNotMatch("""<input[^>]*name="RememberMe"[^>]*checked""");
     }
 
     private static async Task<HttpResponseMessage> PostChangeAsync(

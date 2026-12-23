@@ -1,5 +1,6 @@
 using FluentValidation;
 using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
@@ -8,6 +9,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Motorsports.Common;
 using Motorsports.Infrastructure.Auth;
 using Motorsports.Infrastructure.Entities;
@@ -33,7 +35,9 @@ public static class AuthEndpoints
         AuthProtection Protection,
         AuthThrottleStore Throttle,
         SignInManager<User> SignInManager,
-        ILoggerFactory LoggerFactory
+        ILoggerFactory LoggerFactory,
+        IOptions<AuthOptions> Options,
+        TimeProvider TimeProvider
     );
 
     extension(IServiceCollection services)
@@ -81,10 +85,16 @@ public static class AuthEndpoints
         }
     }
 
-    public static string LoginFailedUrl(string? returnUrl, string error = "1") =>
-        LocalUrl.IsLocal(returnUrl)
-            ? $"{LoginPath}?error={error}&returnUrl={Uri.EscapeDataString(returnUrl!)}"
-            : $"{LoginPath}?error={error}";
+    public static string LoginFailedUrl(string? returnUrl, bool rememberMe = false, string error = "1")
+    {
+        var url = $"{LoginPath}?error={error}";
+        if (LocalUrl.IsLocal(returnUrl))
+        {
+            url += $"&returnUrl={Uri.EscapeDataString(returnUrl!)}";
+        }
+
+        return rememberMe ? $"{url}&rememberMe=true" : url;
+    }
 
     private static async Task<IResult> LoginAsync(
         [FromForm] LoginForm form,
@@ -141,7 +151,7 @@ public static class AuthEndpoints
                 return completionFailure;
             }
 
-            return Results.Redirect(LoginFailedUrl(form.ReturnUrl));
+            return Results.Redirect(LoginFailedUrl(form.ReturnUrl, form.RememberMe));
         }
 
         return await AuthenticateLoginAsync(form, context, services, passwordHasher, reservation, logger);
@@ -194,7 +204,13 @@ public static class AuthEndpoints
             return completionFailure;
         }
 
-        await services.SignInManager.SignInAsync(user, isPersistent: false);
+        var days = form.RememberMe ? services.Options.Value.RememberMeDays : AuthOptions.SessionTicketDays;
+        var properties = new AuthenticationProperties
+        {
+            IsPersistent = form.RememberMe,
+            ExpiresUtc = services.TimeProvider.GetUtcNow().AddDays(days),
+        };
+        await services.SignInManager.SignInAsync(user, properties);
         var returnUrl = LocalUrl.OrDefault(form.ReturnUrl);
         var target = user.ForceChangePassword
             ? $"{ChangePasswordPath}?returnUrl={Uri.EscapeDataString(returnUrl)}"
@@ -223,7 +239,7 @@ public static class AuthEndpoints
         }
 
         logger.LogInformation("Failed login attempt.");
-        return Results.Redirect(LoginFailedUrl(form.ReturnUrl));
+        return Results.Redirect(LoginFailedUrl(form.ReturnUrl, form.RememberMe));
     }
 
     private static async Task<(AuthReservation? Reservation, IResult? Rejection)> ReserveAttemptAsync(

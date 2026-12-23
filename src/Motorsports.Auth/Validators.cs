@@ -3,7 +3,10 @@ using Motorsports.Infrastructure.Auth;
 
 namespace Motorsports.Auth;
 
-internal sealed record LoginForm(string? Username, string? Password, string? ReturnUrl);
+internal sealed record LoginForm(string? Username, string? Password, string? ReturnUrl)
+{
+    public bool RememberMe { get; init; }
+}
 
 internal sealed class LoginFormValidator : AbstractValidator<LoginForm>
 {

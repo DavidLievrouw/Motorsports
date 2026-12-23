@@ -15,7 +15,7 @@ Status legend: `[ ]` todo, `[x]` done. All open questions are answered (see the 
 
 ## Work items
 
-### 1. Seasons overview: collapsible sport list `[ ]`
+### 1. Seasons overview: collapsible sport list `[x]`
 
 Problem: `/seasons` renders one `MudDataGrid` per sport with all seasons; on mobile it is very long and hard to scan.
 
@@ -34,7 +34,7 @@ Target (`Motorsports.Seasons/Pages/SeasonList.razor`):
 - Performance: no extra queries (reuse `ListAsync`; the group-by stays in memory over the single result). Do not make the page heavier than today; collapsed panels should not render large markup more than needed (rows are simple `MudLink`s; if a sport can exceed ~50 seasons, keep it simple anyway: seasons per sport are few).
 - Tests: update bUnit/web/Playwright tests that expect the data grid on `/seasons` (`SeasonsRoundsBrowserTests`, `TeamsParticipantsSeasonsBrowserTests`, `ReferenceDataWebTests`, `SeasonCharacteristicsTests` as applicable). Add: panels exist per sport and are collapsed; expanding shows a link to `/seasons/details/{id}`; `?sport=` expands that sport only (and an unknown/season-less sport shows "No seasons found."); the three row-text cases above (label + rounds, no label + rounds, no rounds with and without label); at a 360 px viewport no horizontal overflow (Playwright). Also verify that no other page links to the removed list actions in a way that breaks (`/seasons/edit/{id}`, `/seasons/delete/{id}`, `/seasons/{id}/entries` routes themselves stay).
 
-### 2. Home: "Next up" tile shows event history `[ ]`
+### 2. Home: "Next up" tile shows event history `[x]`
 
 Problem: the very-next-up tile (top "Next up" block) has no event history, while the "Next up by sport" tiles do.
 
@@ -44,7 +44,7 @@ Target (`Motorsports.Home`):
 - Rounds to acquire tiles: unchanged, no history (decided).
 - Tests: extend `HomeCharacteristicsTests` (very-next-up has history within the ten-year bounds, excludes itself, respects the non-championship rule; the SQL command count of the existing seeded overview (very-next-up **and** a by-sport round) stays **exactly 4**, i.e. zero extra commands; the existing O(1) test keeps that expectation until item 4 raises it by one. The existing seed's very-next-up is round 6 (MotoGP, Spa, non-championship): assert its history contains the non-championship Spa rounds of the ten-year window and none of the numbered (championship) ones. Note the seed's 'Postponed' (Step 10) round is part of that history because history uses `Step > 1`; that is existing behaviour, do not change it) and `RoundsHomeBrowserTests` (history section visible under the very-next-up tile, and still under the by-sport tiles).
 
-### 3. "Remember me" (longer sign-in) `[ ]`
+### 3. "Remember me" (longer sign-in) `[x]`
 
 Reference: `C:\_git\MovieDB` (same setup). There the login form has a `RememberMe` checkbox, `LoginForm` has `bool RememberMe`, and `LoginAsync` signs in with `isPersistent: form.RememberMe`.
 
@@ -66,7 +66,7 @@ Target:
 - Update `AGENTS`/Copilot instructions "Auth" bullet and README with the new option and behaviour.
 - Tests (characteristics, MariaDB): extend `AuthCharacteristicsTests`: without `RememberMe` the `Set-Cookie` for `ms.auth` has **no** `expires`/`max-age`; with `RememberMe=true` it has an expiry about `RememberMeDays` from now; a remembered session still works after a password change; logout removes the cookie in both modes; throttling/antiforgery behaviour unchanged for both modes. Add a test for the sliding-renewal question above **without a fake clock** (the test projects have no fake `TimeProvider` and the cookie handler reads its own): build an aged ticket with the app's `CookieAuthenticationOptions.TicketDataFormat` (`IssuedUtc` = now − 16 days, `ExpiresUtc` = now + 14 days, `IsPersistent = true`, real principal from the signed-in user), send it as the `ms.auth` cookie, call an authenticated endpoint, assert the re-issued `Set-Cookie` `expires` is about `RememberMeDays` (30) from now, not 7 days; same for a non-remembered aged ticket (`IsPersistent = false`, 7-day window): renewal re-issues a cookie **without** `expires`. Also test a failed login with `RememberMe=true` redirects to a URL containing `rememberMe=true` and the login page renders the box checked, and a plain `/login` renders it unchecked. Playwright: the checkbox is present on `/login`, unchecked by default, usable at 360 px; a remembered login produces an `ms.auth` cookie with `expires` > 0 (about `RememberMeDays` away), a non-remembered one has `expires == -1` (session cookie), and a new browser context seeded only with the **persistent** cookies of the first (simulating a browser restart, which drops session cookies) is still signed in for the remembered login and is redirected to `/login` for the non-remembered one.
 
-### 4. Home: "Current seasons" segment `[ ]`
+### 4. Home: "Current seasons" segment `[x]`
 
 Add a new block to the home page (`Motorsports.Home`), placed **last** on the page, after "Next up by sport" and "Rounds to acquire" (decided, Question 4). Note: `PLAN.md` Phase 6 records that a "Latest seasons" block existed in legacy and was removed after review; this is a **different, cheaper** block, so keep it to one small query.
 
