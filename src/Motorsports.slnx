@@ -5,6 +5,7 @@
     <File Path="../.github/workflows/release.yml" />
     <File Path="../AGENTS.md" />
     <File Path="../backup.ps1" />
+    <File Path="../docker-compose.yaml" />
     <File Path="../README.md" />
     <File Path="Directory.Build.props" />
     <File Path="Directory.Packages.props" />

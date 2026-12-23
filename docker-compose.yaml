@@ -1,0 +1,33 @@
+services:
+  motorsports:
+    image: ${MOTORSPORTS_IMAGE:-ghcr.io/davidlievrouw/motorsports-web}:${MOTORSPORTS_VERSION:?Set MOTORSPORTS_VERSION to a released version}
+    container_name: ${MOTORSPORTS_CONTAINER_NAME:-motorsports}
+    restart: unless-stopped
+    environment:
+      - ConnectionStrings__Motorsports=${MOTORSPORTS_CONNECTION_STRING:?Set MOTORSPORTS_CONNECTION_STRING in your environment}
+      - Auth__SecureCookies=${AUTH_SECURE_COOKIES:-true}
+      - App__TimeZone=${APP_TIME_ZONE:-Europe/Brussels}
+      - Kestrel__Endpoints__Http__Url=${KESTREL_HTTP_URL:-http://0.0.0.0:80}
+      - Health__PublicUrl=${HEALTH_PUBLIC_URL:-https://ms.dalion.eu}
+      - ForwardedHeaders__KnownProxies__0=${FORWARDED_HEADERS_KNOWN_PROXY_0:-172.18.0.4}
+      - ForwardedHeaders__KnownNetworks__0=${FORWARDED_HEADERS_KNOWN_NETWORK_0:-}
+      - DataProtection__CertificatePath=/run/secrets/dataprotection.pfx
+      - DataProtection__CertificatePassword=${DATAPROTECTION_CERTIFICATE_PASSWORD:?Set DATAPROTECTION_CERTIFICATE_PASSWORD in your environment}
+    volumes:
+      - type: bind
+        source: ${DATAPROTECTION_CERTIFICATE_HOST_PATH:-/etc/dalion/motorsports/secrets/dataprotection.pfx}
+        target: /run/secrets/dataprotection.pfx
+        read_only: true
+    healthcheck:
+      test: ["CMD", "dotnet", "Motorsports.Web.dll", "--health-check"]
+      interval: 30s
+      timeout: 15s
+      start_period: 30s
+      retries: 3
+    networks:
+      - motorsports_network
+
+networks:
+  motorsports_network:
+    name: ${MOTORSPORTS_NETWORK_NAME:-motorsports_net}
+    external: true
