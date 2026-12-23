@@ -1,0 +1,32 @@
+# Deletes dangling (untagged / orphaned) container package versions from ghcr.io.
+# A release publishes several package versions (index, platform image, SBOM/provenance, attestation). The action keeps
+# the children of every live image and removes them together with their parent, so a deleted release leaves nothing behind.
+name: GHCR cleanup
+
+on:
+  schedule:
+    - cron: '30 3 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: ghcr-cleanup
+
+permissions: {}
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+    steps:
+      - uses: dataaxiom/ghcr-cleanup-action@ac45a8c04b1eb4b27974ca79a0a74f344c93664b # v1.3.0
+        with:
+          package: motorsports-web
+          delete-untagged: true
+          delete-orphaned-images: true
+          delete-ghost-images: true
+          delete-partial-images: true
+          # Do not race a release that is still pushing its children.
+          older-than: 1 day
+          # Log only. Set to false after one run looked right.
+          dry-run: true
