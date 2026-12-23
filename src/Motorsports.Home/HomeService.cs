@@ -97,7 +97,50 @@ internal sealed class HomeService(IDbContextFactory<MotorsportsDbContext> factor
             {
                 EventHistory = histories.GetValueOrDefault(veryNextUp.Id, []),
             };
-        return new HomeOverview(veryNextUp, nextUpBySport, roundsToAcquire);
+        var currentSeasons = await GetCurrentSeasonsAsync(db, cancellationToken);
+        return new HomeOverview(veryNextUp, nextUpBySport, roundsToAcquire, currentSeasons);
+    }
+
+    // Open = not finished: Step < 2 or Postponed. Counts and dates cover all rounds of the season.
+    private static async Task<HomeCurrentSeason[]> GetCurrentSeasonsAsync(
+        MotorsportsDbContext db,
+        CancellationToken cancellationToken
+    )
+    {
+        var rows = await db
+            .Rounds.AsNoTracking()
+            .GroupBy(round => round.Season)
+            .Select(group => new
+            {
+                Season = group.Key,
+                Start = group.Min(round => round.Date),
+                End = group.Max(round => round.Date),
+                RoundCount = group.Count(),
+                OpenCount = group.Count(round => round.StatusRef!.Step < 2 || round.Status == StatusName.Postponed),
+            })
+            .Where(row => row.OpenCount > 0)
+            .Join(
+                db.Seasons.AsNoTracking(),
+                row => row.Season,
+                season => season.Id,
+                (row, season) =>
+                    new HomeCurrentSeason(
+                        season.Id,
+                        season.Sport,
+                        season.SportRef!.Image != null,
+                        season.Label,
+                        row.Start,
+                        row.End,
+                        row.RoundCount,
+                        row.RoundCount - row.OpenCount
+                    )
+            )
+            .ToArrayAsync(cancellationToken);
+
+        return rows.GroupBy(row => row.Sport)
+            .Select(group => group.OrderByDescending(row => row.Start).ThenByDescending(row => row.Id.Value).First())
+            .OrderBy(row => row.Sport.Value, StringComparer.Ordinal)
+            .ToArray();
     }
 
     private static async Task<Dictionary<RoundId, HomeHistoryItem[]>> GetEventHistoryAsync(

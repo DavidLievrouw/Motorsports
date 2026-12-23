@@ -2,6 +2,7 @@ using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.Extensions.Logging.Abstractions;
 using Motorsports.CharacteristicsTests.Fixtures;
 using Motorsports.Home;
 using Motorsports.Infrastructure;
@@ -74,6 +75,9 @@ public sealed class ConnectionRecoveryCharacteristicsTests(MariaDbFixture fixtur
     public async Task Connection_lost_after_checkout_fails_home_read_but_does_not_poison_the_pool()
     {
         await fixture.ResetSchemaAsync();
+        await new DatabaseMigrator(fixture.CreateContextFactory(), NullLogger<DatabaseMigrator>.Instance).MigrateAsync(
+            Ct
+        );
         var kill = new KillBeforeRead(KillConnectionAsync);
         var factory = CreateFactory(kill);
         var home = new HomeService(factory);

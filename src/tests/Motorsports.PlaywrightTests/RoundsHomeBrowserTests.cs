@@ -8,6 +8,53 @@ public sealed class RoundsHomeBrowserTests(PlaywrightSuiteFixture fixture) : Bro
 {
     [Theory]
     [MemberData(nameof(BrowserTestData.Profiles), MemberType = typeof(BrowserTestData))]
+    public async Task Home_lists_current_seasons_last_without_horizontal_overflow(string profileName)
+    {
+        await Fixture.ResetThrottleStateAsync();
+        var username = await Fixture.CreateUserAsync();
+        await using var browser = await Fixture.OpenBrowserAsync(profileName);
+        var touchProfile = IsTouchProfile(profileName);
+        var label = $"PWC {Guid.NewGuid().ToString("N")[..8]}";
+        var seasonId = await Fixture.CreateSeasonAsync(label, "PWCurrent");
+        var openId = await Fixture.CreateRoundAsync(seasonId, new DateOnly(2099, 1, 1), "PW open");
+        var doneId = await Fixture.CreateRoundAsync(seasonId, new DateOnly(2098, 12, 1), "PW done", "Finished");
+
+        try
+        {
+            await ExecuteWithDiagnosticsAsync(
+                browser,
+                "Home current seasons",
+                async () =>
+                {
+                    await SignInAsync(browser, username, touchProfile);
+                    await browser.NavigateInteractiveAsync(Fixture.BaseUrl);
+                    var page = browser.Page;
+                    var headings = page.GetByRole(AriaRole.Heading, new() { Level = 2 });
+                    await Assertions.Expect(headings.Last).ToHaveTextAsync("Current seasons");
+                    var tile = page.Locator(".home-round").Filter(new() { HasText = label });
+                    await Assertions.Expect(tile.GetByText("1/2 rounds done")).ToBeVisibleAsync();
+                    await Assertions
+                        .Expect(tile.GetByRole(AriaRole.Link, new() { Name = label }))
+                        .ToHaveAttributeAsync("href", $"/seasons/details/{seasonId}");
+                    Assert.False(
+                        await page.EvaluateAsync<bool>(
+                            "() => document.documentElement.scrollWidth > window.innerWidth + 1"
+                        ),
+                        $"{profileName} has horizontal page overflow on /."
+                    );
+                    browser.AssertNoBrowserErrors();
+                }
+            );
+        }
+        finally
+        {
+            await Fixture.DeleteRoundAsync(openId);
+            await Fixture.DeleteRoundAsync(doneId);
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(BrowserTestData.Profiles), MemberType = typeof(BrowserTestData))]
     public async Task Home_shows_event_history_under_the_very_next_up_tile(string profileName)
     {
         await Fixture.ResetThrottleStateAsync();

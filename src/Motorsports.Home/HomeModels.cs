@@ -25,4 +25,20 @@ internal sealed record HomeHistoryItem(
     string[] Winners
 );
 
-internal sealed record HomeOverview(HomeRound? VeryNextUp, HomeRound[] NextUp, HomeRound[] RoundsToAcquire);
+internal sealed record HomeCurrentSeason(
+    SeasonId Id,
+    SportName Sport,
+    bool SportHasImage,
+    string? Label,
+    DateOnly Start,
+    DateOnly End,
+    int RoundCount,
+    int DoneRoundCount
+);
+
+internal sealed record HomeOverview(
+    HomeRound? VeryNextUp,
+    HomeRound[] NextUp,
+    HomeRound[] RoundsToAcquire,
+    HomeCurrentSeason[] CurrentSeasons
+);

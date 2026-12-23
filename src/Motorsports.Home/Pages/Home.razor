@@ -87,6 +87,33 @@ else if (_overview is not null)
     {
         <MudText Class="mb-4">No rounds next up.</MudText>
     }
+    @if (_overview.CurrentSeasons.Length > 0)
+    {
+        <MudText Typo="Typo.h5" HtmlTag="h2" Class="mb-2">Current seasons</MudText>
+        <MudGrid Class="mb-4">
+            @foreach (var season in _overview.CurrentSeasons)
+            {
+                <MudItem xs="12" sm="6" md="4" @key="season.Id">
+                    <MudPaper Class="pa-3 home-round" Style="@SportAccent.Style(season.Sport.Value)">
+                        <div class="home-round-heading">
+                            @if (season.SportHasImage)
+                            {
+                                <img src="@SportImageUrl(season.Sport.Value)" alt="@season.Sport" />
+                            }
+                            <MudText Typo="Typo.h6">@season.Sport.Value</MudText>
+                        </div>
+                        <MudLink Href="@($"/seasons/details/{season.Id.Value}")">@SeasonTitle(season)</MudLink>
+                        @if (!string.IsNullOrWhiteSpace(season.Label))
+                        {
+                            <MudText Typo="Typo.body2">@SeasonRange(season)</MudText>
+                        }
+                        <MudText Typo="Typo.body2" Class="mt-2">@season.DoneRoundCount/@season.RoundCount rounds done</MudText>
+                        <MudProgressLinear Value="@season.DoneRoundCount" Max="@season.RoundCount" Color="Color.Primary" Rounded="true" Class="mt-1" aria-label="@($"{season.DoneRoundCount}/{season.RoundCount} rounds done")" />
+                    </MudPaper>
+                </MudItem>
+            }
+        </MudGrid>
+    }
 }
 
 @code {
@@ -141,6 +168,12 @@ else if (_overview is not null)
             }
         }
     }
+
+    private static string SeasonRange(HomeCurrentSeason season) =>
+        $"{DateDisplay.Format(season.Start)} – {DateDisplay.Format(season.End)}";
+
+    private static string SeasonTitle(HomeCurrentSeason season) =>
+        string.IsNullOrWhiteSpace(season.Label) ? SeasonRange(season) : season.Label;
 
     private int DaysInFuture(DateOnly date) => date.DayNumber - _today.DayNumber;
 
