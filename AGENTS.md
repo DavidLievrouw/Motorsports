@@ -180,13 +180,13 @@ CPU cycles are drinking water. Memory bytes are gold. Every change is judged on 
 
 ## Versioning
 
-- Single source of truth: `version.txt` in repo root (product version, `major.minor.patch`, e.g. `1.2.0`). Edit it by hand for releases.
-- `src/version.props` is **tracked in git**. It reads `version.txt` with an MSBuild property function and sets `Version`, `AssemblyVersion`, `FileVersion` and `InformationalVersion` (`<version>+<build-metadata>`).
+- Single source of truth: the SemVer **git tag** without a leading `v` (`2.2.0`, `2.2.0-rc.1`). There is no `version.txt`.
+- `src/version.props` is **tracked in git**. It takes the `MotorsportsVersion` MSBuild property (default `1.0.0` for local builds; the Dockerfile passes it from the `APP_VERSION` build arg) and sets `Version`, `AssemblyVersion`/`FileVersion` (prerelease suffix stripped), and `InformationalVersion` (`<version>+<build-metadata>`).
 - `Directory.Build.props` imports `version.props`, so every project gets the same version. Do **not** set `Version` in any `.csproj`.
-- Build metadata (git short sha, UTC timestamp) comes in via `-p:SourceRevisionId=<sha>` (docker build arg `GIT_SHA`), never via files checked in.
+- Build metadata (git sha) comes in via `-p:SourceRevisionId=<sha>` (docker build arg `SOURCE_REVISION_ID`), never via files checked in.
 - UI footer shows `Version` + short sha, read from `Assembly.GetEntryAssembly()` `AssemblyInformationalVersionAttribute` once at startup.
-- Docker image is tagged with `version.txt`; `docker-run.sh` reads it.
-- Current release: **2.1.0**. Version bump rules: patch = fix, minor = feature, major = breaking change. Update `version.txt` and relevant release documentation together.
+- Release: push the tag; `.github/workflows/release.yml` validates it (strict SemVer, commit reachable from `master`), runs format check, `-warnaserror` build and all tests, then pushes `ghcr.io/davidlievrouw/motorsports-web:<version>` (plus `latest` for a non-prerelease). Third-party actions are pinned to commit SHAs (Dependabot updates them). Deployment stays manual (README "Releasing"); compose requires `MOTORSPORTS_VERSION`.
+- Current release: **2.1.0**. Version bump rules: patch = fix, minor = feature, major = breaking change. Choose the tag accordingly and update the release documentation together.
 
 ## Environment
 

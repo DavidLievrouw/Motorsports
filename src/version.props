@@ -1,9 +1,10 @@
 <Project>
+  <!-- The release version comes from the git tag (MotorsportsVersion, set by the release pipeline); local builds use 1.0.0. -->
   <PropertyGroup>
-    <MotorsportsVersion>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../version.txt').Trim())</MotorsportsVersion>
+    <MotorsportsVersion Condition="'$(MotorsportsVersion)' == ''">1.0.0</MotorsportsVersion>
     <Version>$(MotorsportsVersion)</Version>
-    <AssemblyVersion>$(MotorsportsVersion).0</AssemblyVersion>
-    <FileVersion>$(MotorsportsVersion).0</FileVersion>
+    <AssemblyVersion>$(MotorsportsVersion.Split('-')[0]).0</AssemblyVersion>
+    <FileVersion>$(MotorsportsVersion.Split('-')[0]).0</FileVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <InformationalVersion Condition="'$(SourceRevisionId)' == ''">$(MotorsportsVersion)</InformationalVersion>
     <InformationalVersion Condition="'$(SourceRevisionId)' != ''"

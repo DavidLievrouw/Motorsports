@@ -1,6 +1,6 @@
 services:
   motorsports:
-    image: motorsports-web:${MOTORSPORTS_VERSION:-2.0.0}
+    image: ghcr.io/davidlievrouw/motorsports-web:${MOTORSPORTS_VERSION:?Set MOTORSPORTS_VERSION to a released version}
     container_name: motorsports
     restart: unless-stopped
     environment:

@@ -5,3 +5,9 @@
 .git/
 src/Db/
 src/tests/
+# Personal data and local artifacts (never part of the build context)
+db/
+*.sql
+*.bak
+*.pfx
+**/TestResults/

@@ -4,7 +4,7 @@ Motorsports is a personal pet project. It's a tracker for motorsport seasons and
 season-specific entries, participants, venues, rounds, results, and event conditions. The home page highlights upcoming
 events and recent history. The app is login-protected and supports sports such as Formula 1 and MotoGP.
 
-The current release is **2.1.0** (`version.txt`). It uses .NET 10, Blazor, MudBlazor, EF Core, and MariaDB.
+The current release is **2.1.0** (git tag `2.1.0`). It uses .NET 10, Blazor, MudBlazor, EF Core, and MariaDB.
 
 ## Local development
 
@@ -68,14 +68,45 @@ dotnet csharpier check .
 dotnet test --solution src/Motorsports.slnx
 ```
 
-Build the Linux release image, using the version in `version.txt` as its tag:
+### Releasing
+
+The version is the git tag: a SemVer version **without** a leading `v` (for example `2.2.0`, or `2.2.0-rc.1` for a
+prerelease). Pushing the tag starts the GitHub Actions workflow `release` (`.github/workflows/release.yml`).
+
+1. Merge the change to `master`. The tagged commit must be reachable from `master`.
+2. Tag and push:
+
+   ```sh
+   git tag 2.2.0
+   git push origin 2.2.0
+   ```
+
+3. The pipeline runs three jobs in order: **validate-tag** (strict SemVer, commit on `master`), **verify** (formatting,
+   `-warnaserror` build, full test suite including the Playwright browsers) and **publish** (build and push
+   `ghcr.io/davidlievrouw/motorsports-web`, with an SBOM and a signed build provenance attestation). Nothing is
+   published unless every check is green.
+4. A release publishes the tags `<version>` and `latest`. A prerelease (a tag with a `-`) publishes only its exact tag, so
+   `latest` never points to a prerelease. There are no `MAJOR` or `MAJOR.MINOR` tags.
+
+A failed run leaves the tag in place. Fix the problem on `master`, delete the tag (`git push --delete origin 2.2.0` and
+`git tag -d 2.2.0`) and tag again. A bad package version can be deleted in the GitHub package settings; package
+visibility is managed there too (the pipeline never changes it). The legacy `v1.x` tags predate this process and are
+never matched by the workflow.
+
+To test the image locally (the build context is the repository root):
 
 ```powershell
-docker build -f src/Motorsports.Web/Dockerfile -t motorsports-web:2.1.0 .
+docker build -f src/Motorsports.Web/Dockerfile -t ghcr.io/davidlievrouw/motorsports-web:latest [--build-arg APP_VERSION=2.2.0] .
 ```
 
-Deployment is manual, using `docker-compose/motorsports-web/docker-compose.yml` behind a trusted TLS-terminating proxy.
-Configure `MOTORSPORTS_VERSION`, `MOTORSPORTS_CONNECTION_STRING`, `FORWARDED_HEADERS_KNOWN_PROXY_0`, and
+Without `APP_VERSION` the assembly version is `1.0.0`. Use `MOTORSPORTS_VERSION=latest` to run a locally built image.
+
+Deployment is manual: the server pulls `ghcr.io/davidlievrouw/motorsports-web:<version>` and starts
+`docker-compose/motorsports-web/docker-compose.yml` behind a trusted TLS-terminating proxy. If the package is private,
+register ghcr.io on the server with a GitHub token that only has `read:packages` (Portainer: Registries, custom registry
+`ghcr.io`; plain Docker: `docker login ghcr.io`). The pipeline itself needs no secret: it uses the built-in
+`GITHUB_TOKEN`.
+Configure `MOTORSPORTS_VERSION` (required, the released version), `MOTORSPORTS_CONNECTION_STRING`, `FORWARDED_HEADERS_KNOWN_PROXY_0`, and
 `DATAPROTECTION_CERTIFICATE_PASSWORD` in the deployment environment. The Compose file also expects the external
 `motorsports_net` network and a read-only RSA PKCS#12 certificate at
 `/etc/dalion/motorsports/secrets/dataprotection.pfx`. Protect and back up that certificate separately from the database;
