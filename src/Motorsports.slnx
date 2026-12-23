@@ -2,6 +2,7 @@
   <Folder Name="/Assets/">
     <File Path="../.editorconfig" />
     <File Path="../.github/dependabot.yml" />
+    <File Path="../.github/workflows/ghcr-cleanup.yml" />
     <File Path="../.github/workflows/release.yml" />
     <File Path="../AGENTS.md" />
     <File Path="../backup.ps1" />

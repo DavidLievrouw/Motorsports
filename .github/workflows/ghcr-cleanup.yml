@@ -28,5 +28,5 @@ jobs:
           delete-partial-images: true
           # Do not race a release that is still pushing its children.
           older-than: 1 day
-          # Log only. Set to false after one run looked right.
-          dry-run: true
+          # Set to true to log only.
+          dry-run: false
